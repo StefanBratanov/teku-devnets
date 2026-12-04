@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teku · Devnet Nodes</title>
+<link rel="icon" href="teku-logo.png">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --panel: #151922;
+    --panel-2: #1b2030;
+    --border: #262c3d;
+    --text: #e6e8ee;
+    --muted: #8b93a7;
+    --accent: #ff6b35;          /* change to match Teku branding */
+    --ok: #3ecf8e;
+    --warn: #f5b942;
+    --bad: #ef5a5a;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f6f7fa; --panel: #ffffff; --panel-2: #f0f2f7; --border: #e1e4ec;
+      --text: #161a23; --muted: #5d6578;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 24px 20px 60px; }
+
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+  .logo { width: 52px; height: 52px; border-radius: 12px; object-fit: contain; }
+  .logo-fallback {
+    width: 52px; height: 52px; border-radius: 12px; background: var(--accent);
+    color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 22px;
+  }
+  header h1 { margin: 0; font-size: 22px; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  .spacer { flex: 1; }
+  .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input[type=search] {
+    background: var(--panel); border: 1px solid var(--border); color: var(--text);
+    padding: 8px 12px; border-radius: 8px; width: 220px; font: inherit;
+  }
+  button, label.toggle {
+    background: var(--panel); border: 1px solid var(--border); color: var(--text);
+    padding: 8px 12px; border-radius: 8px; cursor: pointer; font: inherit;
+    display: inline-flex; gap: 6px; align-items: center;
+  }
+  button:hover { border-color: var(--accent); }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .tile { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .tile .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .tile .v { font-size: 26px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+  .net { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 18px; overflow: hidden; }
+  .net-head { padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; border-bottom: 1px solid var(--border); }
+  .net-head h2 { margin: 0; font-size: 17px; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); white-space: nowrap; }
+  .chip.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+  .chip.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+  .chip.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+  .links { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; }
+
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 9px 14px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; background: var(--panel-2); }
+  tr:last-child td { border-bottom: 0; }
+  td.num { font-variant-numeric: tabular-nums; text-align: right; }
+  th.num { text-align: right; }
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .muted { color: var(--muted); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.bad { background: var(--bad); } .dot.unk { background: var(--muted); }
+  .copy { cursor: pointer; border: 0; background: none; padding: 0 4px; color: var(--muted); font-size: 12px; }
+  .copy:hover { color: var(--accent); }
+  .ver { max-width: 280px; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
+  .empty { padding: 14px 18px; color: var(--muted); }
+  .error { padding: 14px 18px; color: var(--bad); }
+  footer { color: var(--muted); font-size: 12px; margin-top: 30px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img class="logo" src="teku-logo.png" alt="Teku"
+         onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'logo-fallback',textContent:'T'}))">
+    <div>
+      <h1>Teku on ethPandaOps devnets</h1>
+      <div class="sub" id="updated">Loading…</div>
+    </div>
+    <div class="spacer"></div>
+    <div class="controls">
+      <input type="search" id="q" placeholder="Filter nodes or devnets…">
+      <label class="toggle"><input type="checkbox" id="showAll"> Devnets without Teku</label>
+      <button id="refresh">↻ Refresh</button>
+    </div>
+  </header>
+
+  <section class="tiles">
+    <div class="tile"><div class="k">Active devnets</div><div class="v" id="t-nets">–</div></div>
+    <div class="tile"><div class="k">Devnets with Teku</div><div class="v" id="t-tekunets">–</div></div>
+    <div class="tile"><div class="k">Teku nodes</div><div class="v" id="t-nodes">–</div></div>
+    <div class="tile"><div class="k">Online</div><div class="v" id="t-online" style="color:var(--ok)">–</div></div>
+    <div class="tile"><div class="k">Not online</div><div class="v" id="t-offline" style="color:var(--bad)">–</div></div>
+  </section>
+
+  <main id="nets"></main>
+
+  <footer>
+    Live data from the public
+    <a href="https://ethpandaops-platform-production-cartographoor.ams3.cdn.digitaloceanspaces.com/networks.json">ethPandaOps networks feed</a>,
+    each devnet's node inventory (<span class="mono">config.&lt;network&gt;.ethpandaops.io</span>) and its Dora explorer API.
+    Refreshes every 60 s.
+  </footer>
+</div>
+
+<script>
+const FEED = 'https://ethpandaops-platform-production-cartographoor.ams3.cdn.digitaloceanspaces.com/networks.json';
+const CLIENT = 'teku';
+const REFRESH_MS = 60_000;
+const LAG_WARN = 4;   // slots behind network head before we flag a node
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function getJSON(url, ms = 15000) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ctl.signal });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+
+function shortVersion(v) {
+  if (!v) return '';
+  const parts = v.split('/');
+  return parts.length > 1 ? parts[1] : v;
+}
+
+async function loadNetwork(id, meta) {
+  const dora = meta.serviceUrls?.dora || `https://dora.${id}.ethpandaops.io`;
+  const [inv, clients, overview] = await Promise.allSettled([
+    getJSON(`https://config.${id}.ethpandaops.io/api/v1/nodes/inventory`),
+    getJSON(`${dora}/api/v1/clients/consensus`),
+    getJSON(`${dora}/api/v1/network/overview`),
+  ]);
+
+  const pairs = inv.status === 'fulfilled' ? (inv.value.ethereum_pairs || {}) : {};
+  const doraClients = clients.status === 'fulfilled' ? (clients.value.clients || []) : [];
+  const ov = overview.status === 'fulfilled' ? overview.value.data : null;
+  const byName = Object.fromEntries(doraClients.map(c => [c.client_name, c]));
+
+  // Teku nodes = inventory entries with a Teku CL, plus any Teku client Dora knows about
+  const names = new Set(Object.entries(pairs).filter(([, p]) => p.consensus?.client === CLIENT).map(([n]) => n));
+  doraClients.filter(c => c.client_type === CLIENT).forEach(c => names.add(c.client_name));
+
+  const allCl = {};
+  Object.values(pairs).forEach(p => { const c = p.consensus?.client; if (c) allCl[c] = (allCl[c] || 0) + 1; });
+
+  const nodes = [...names].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(name => {
+    const p = pairs[name] || {};
+    const d = byName[name];
+    return {
+      name,
+      el: p.execution?.client || '',
+      image: p.consensus?.image || '',
+      beacon: p.consensus?.beacon_uri || `https://bn-${name}.srv.${id}.ethpandaops.io`,
+      rpc: p.execution?.rpc_uri || '',
+      status: d?.status || 'unknown',
+      head: d?.head_slot,
+      peers: d?.peer_count,
+      peersIn: d?.peers_inbound,
+      peersOut: d?.peers_outbound,
+      version: d?.version || '',
+    };
+  });
+
+  return {
+    id, meta, dora, nodes, ov, allCl,
+    invError: inv.status === 'rejected' ? String(inv.reason?.message || inv.reason) : null,
+    doraError: clients.status === 'rejected' ? String(clients.reason?.message || clients.reason) : null,
+  };
+}
+
+function statusClass(n, netSlot) {
+  if (n.status === 'online') {
+    if (netSlot != null && n.head != null && netSlot - n.head > LAG_WARN) return 'warn';
+    return 'ok';
+  }
+  if (n.status === 'unknown') return 'unk';
+  if (n.status === 'optimistic' || n.status === 'synchronizing') return 'warn';
+  return 'bad';
+}
+
+function renderNet(net, q) {
+  const { id, meta, dora, ov } = net;
+  const netSlot = ov?.current_slot;
+  const nodes = q ? net.nodes.filter(n => (`${id} ${n.name} ${n.el} ${n.version}`).toLowerCase().includes(q)) : net.nodes;
+
+  let fin = '<span class="chip">finality: n/a</span>';
+  if (ov) {
+    const behind = ov.epochs_since_finality ?? (ov.current_epoch - ov.finalized_epoch);
+    const cls = behind <= 3 ? 'ok' : behind <= 8 ? 'warn' : 'bad';
+    fin = `<span class="chip ${cls}">${behind <= 3 ? 'finalizing' : 'finality lag'} · ${behind} epochs</span>
+           <span class="chip">epoch ${ov.current_epoch} · slot ${ov.current_slot}</span>`;
+  }
+
+  const su = meta.serviceUrls || {};
+  const links = [
+    ['Dora', dora], ['Forky', su.forky], ['Forkmon', su.forkmon], ['Assertoor', su.assertoor],
+    ['Checkpoint sync', su.checkpointSync], ['Config', meta.url],
+  ].filter(([, u]) => u).map(([l, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${l}</a>`).join('');
+
+  const clMix = Object.entries(net.allCl).sort((a, b) => b[1] - a[1])
+    .map(([c, n]) => `${c === CLIENT ? '<b>' : ''}${esc(c)} ${n}${c === CLIENT ? '</b>' : ''}`).join(' · ');
+
+  let body;
+  if (net.invError && !net.nodes.length) {
+    body = `<div class="error">Could not load node inventory: ${esc(net.invError)}</div>`;
+  } else if (!net.nodes.length) {
+    body = `<div class="empty">No Teku nodes on this devnet.</div>`;
+  } else if (!nodes.length) {
+    body = `<div class="empty">No nodes match the filter.</div>`;
+  } else {
+    body = `<div class="table-wrap"><table>
+      <thead><tr><th>Node</th><th>EL</th><th>Status</th><th class="num">Head slot</th><th class="num">Lag</th>
+      <th class="num">Peers (in/out)</th><th>Version</th><th>Endpoints</th></tr></thead><tbody>
+      ${nodes.map(n => {
+        const cls = statusClass(n, netSlot);
+        const lag = netSlot != null && n.head != null ? netSlot - n.head : null;
+        return `<tr>
+          <td><b>${esc(n.name)}</b></td>
+          <td>${esc(n.el) || '<span class="muted">–</span>'}</td>
+          <td><span class="dot ${cls}"></span>${esc(n.status)}</td>
+          <td class="num">${n.head ?? '<span class="muted">–</span>'}</td>
+          <td class="num ${lag > LAG_WARN ? '' : 'muted'}" style="${lag > LAG_WARN ? 'color:var(--warn)' : ''}">${lag ?? '–'}</td>
+          <td class="num">${n.peers ?? '–'}${n.peersIn != null ? ` <span class="muted">(${n.peersIn}/${n.peersOut})</span>` : ''}</td>
+          <td><span class="mono ver" title="${esc(n.version || n.image)}">${esc(shortVersion(n.version) || n.image) || '–'}</span></td>
+          <td class="mono">
+            bn<button class="copy" data-copy="${esc(n.beacon)}" title="Copy ${esc(n.beacon)}">⧉</button>
+            ${n.rpc ? `rpc<button class="copy" data-copy="${esc(n.rpc)}" title="Copy ${esc(n.rpc)}">⧉</button>` : ''}
+          </td>
+        </tr>`;
+      }).join('')}
+      </tbody></table></div>`;
+  }
+
+  return `<section class="net">
+    <div class="net-head">
+      <h2>${esc(id)}</h2>
+      <span class="chip">chain ${esc(meta.chainId ?? '?')}</span>
+      ${fin}
+      <span class="chip">${net.nodes.length} Teku node${net.nodes.length === 1 ? '' : 's'}</span>
+      ${net.doraError ? '<span class="chip warn">Dora unavailable</span>' : ''}
+      <div class="spacer"></div>
+      <div class="links">${links}</div>
+    </div>
+    ${clMix ? `<div class="empty" style="padding:8px 18px;border-bottom:1px solid var(--border);font-size:12px">CL clients: ${clMix}</div>` : ''}
+    ${body}
+  </section>`;
+}
+
+let state = [];
+
+function render() {
+  const q = $('q').value.trim().toLowerCase();
+  const showAll = $('showAll').checked;
+  let nets = state.filter(n => showAll || n.nodes.length || n.invError);
+  if (q) nets = nets.filter(n => n.id.toLowerCase().includes(q) || n.nodes.some(x => (`${x.name} ${x.el} ${x.version}`).toLowerCase().includes(q)));
+  $('nets').innerHTML = nets.map(n => renderNet(n, n.id.toLowerCase().includes(q) ? '' : q)).join('')
+    || '<div class="net"><div class="empty">Nothing to show.</div></div>';
+
+  const all = state.flatMap(n => n.nodes);
+  $('t-nets').textContent = state.length;
+  $('t-tekunets').textContent = state.filter(n => n.nodes.length).length;
+  $('t-nodes').textContent = all.length;
+  $('t-online').textContent = all.filter(n => n.status === 'online').length;
+  $('t-offline').textContent = all.filter(n => n.status !== 'online').length;
+}
+
+async function load() {
+  $('updated').textContent = 'Refreshing…';
+  try {
+    const feed = await getJSON(FEED);
+    const active = Object.entries(feed.networks || {})
+      .filter(([, m]) => m.status === 'active' && m.selfHostedDns === true)
+      .sort(([a], [b]) => a.localeCompare(b));
+    state = await Promise.all(active.map(([id, m]) => loadNetwork(id, m)));
+    render();
+    $('updated').textContent = `Updated ${new Date().toLocaleTimeString()} · ${state.length} active devnets`;
+  } catch (e) {
+    $('updated').textContent = `Failed to load networks feed: ${e.message}`;
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-copy]');
+  if (!b) return;
+  navigator.clipboard.writeText(b.dataset.copy).then(() => {
+    const old = b.textContent; b.textContent = '✓'; setTimeout(() => b.textContent = old, 1000);
+  });
+});
+$('q').addEventListener('input', render);
+$('showAll').addEventListener('change', render);
+$('refresh').addEventListener('click', load);
+
+load();
+setInterval(load, REFRESH_MS);
+</script>
+</body>
+</html>
