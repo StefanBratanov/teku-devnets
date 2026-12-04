@@ -192,6 +192,7 @@ async function loadNetwork(id, meta) {
       image: p.consensus?.image || '',
       beacon: p.consensus?.beacon_uri || `https://bn-${name}.srv.${id}.ethpandaops.io`,
       rpc: p.execution?.rpc_uri || '',
+      ssh: `${name}.srv.${id}.ethpandaops.io`,
       status: d?.status || 'unknown',
       head: d?.head_slot,
       peers: d?.peer_count,
@@ -265,6 +266,7 @@ function renderNet(net, q) {
           <td class="mono">
             bn<button class="copy" data-copy="${esc(n.beacon)}" title="Copy ${esc(n.beacon)}">⧉</button>
             ${n.rpc ? `rpc<button class="copy" data-copy="${esc(n.rpc)}" title="Copy ${esc(n.rpc)}">⧉</button>` : ''}
+            ssh<button class="copy" data-copy="ssh ${esc(n.ssh)}" title="Copy: ssh ${esc(n.ssh)}">⧉</button>
           </td>
         </tr>`;
       }).join('')}
