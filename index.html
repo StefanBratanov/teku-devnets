@@ -266,7 +266,7 @@ function renderNet(net, q) {
           <td class="mono">
             bn<button class="copy" data-copy="${esc(n.beacon)}" title="Copy ${esc(n.beacon)}">⧉</button>
             ${n.rpc ? `rpc<button class="copy" data-copy="${esc(n.rpc)}" title="Copy ${esc(n.rpc)}">⧉</button>` : ''}
-            ssh<button class="copy" data-copy="ssh ${esc(n.ssh)}" title="Copy: ssh ${esc(n.ssh)}">⧉</button>
+            ssh<button class="copy" data-copy="${esc(n.ssh)}" title="Copy ${esc(n.ssh)}">⧉</button>
           </td>
         </tr>`;
       }).join('')}
