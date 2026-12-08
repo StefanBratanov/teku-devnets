@@ -10,7 +10,9 @@ For each active devnet that has Teku nodes:
 
 - Finality status, current epoch and slot, and the consensus client mix
 - Links to the devnet's Dora, Forky, Forkmon, Assertoor, checkpoint sync and config pages
-- Per Teku node: execution client pair, status, head slot, peers (inbound/outbound) and version
+- Last-epoch participation, and a warning when the network has split into competing forks
+- Per Teku node: execution client pair, status, head slot, peers (inbound/outbound), validators (with offline/slashed counts), recent block proposals (proposed / missed / orphaned) and version
+- A red "other fork" marker on any Teku node whose head is not on the canonical chain
 - Copy buttons for the node's beacon API, execution RPC and SSH host
 - A **Logs** link that opens the node's Teku logs in [ethPandaOps Grafana](https://grafana.observability.ethpandaops.io)
 
@@ -22,7 +24,11 @@ Everything is fetched in the browser; there is no backend.
 
 - [ethPandaOps networks feed](https://ethpandaops-platform-production-cartographoor.ams3.cdn.digitaloceanspaces.com/networks.json) for active devnets
 - `https://config.<network>.ethpandaops.io/api/v1/nodes/inventory` for each devnet's nodes
-- Each devnet's Dora API for client status and network overview
+- Each devnet's Dora API for client status, network overview, validator activity, proposals, network splits and client head forks
+
+## When Dora calls fail
+
+Each Dora call is independent, so one failing doesn't block the rest. If a call fails, the page keeps showing the last good data from that call with a yellow **stale** marker; if there is no earlier data, the value shows **?**. The devnet header gets a **Dora partial: …** chip naming the failed calls (or **Dora unavailable** if all fail). Hover any marker for the error.
 
 ## Logs links
 
@@ -49,5 +55,6 @@ Constants at the top of the script in `index.html`:
 | `CLIENT_COLOR` | Brand colour for borders, header glow and links (`#2f5be3`, Teku blue) |
 | `REFRESH_MS` | Refresh interval |
 | `LAG_WARN` | Slots behind head before a node's status turns yellow |
+| `PROPOSAL_EPOCHS` | Look-back window for the Proposals column |
 | `GRAFANA`, `LOGS_DS` | Grafana URL and logs datasource |
 | `LOG_SERVICES`, `LOG_LEVELS` | Default service and level filters in the Logs query |
