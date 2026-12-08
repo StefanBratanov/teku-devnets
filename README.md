@@ -46,6 +46,7 @@ Constants at the top of the script in `index.html`:
 | --- | --- |
 | `CLIENT` | Consensus client to list (`teku`) |
 | `CLIENT_LOGO` | Header logo and favicon (`teku-logo.png`) |
+| `CLIENT_COLOR` | Brand colour for borders, header glow and links (`#2f5be3`, Teku blue) |
 | `REFRESH_MS` | Refresh interval |
 | `LAG_WARN` | Slots behind head before a node's status turns yellow |
 | `GRAFANA`, `LOGS_DS` | Grafana URL and logs datasource |

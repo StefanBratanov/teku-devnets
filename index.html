@@ -6,6 +6,10 @@
 <title>Teku · Devnet Nodes</title>
 <link rel="icon" type="image/png" id="favicon">
 <link rel="apple-touch-icon" id="touch-icon">
+<script>
+  document.documentElement.dataset.theme = localStorage.getItem('theme')
+    || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+</script>
 <style>
   :root {
     --bg: #0d0f14;
@@ -14,19 +18,19 @@
     --border: #262c3d;
     --text: #e6e8ee;
     --muted: #8b93a7;
-    --brand: #2f5be3;           /* Teku logo blue */
-    --accent: #7b9bff;          /* readable link colour on dark */
+    --brand: #2f5be3;           /* overridden by CLIENT_COLOR in the script */
+    --accent: color-mix(in srgb, var(--brand) 60%, #fff);   /* lighter brand for readable links on dark */
     --ok: #3ecf8e;
     --warn: #f5b942;
     --bad: #ef5a5a;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
-  @media (prefers-color-scheme: light) {
-    :root {
-      --bg: #f6f7fa; --panel: #ffffff; --panel-2: #f0f2f7; --border: #e1e4ec;
-      --text: #161a23; --muted: #5d6578; --accent: #2f5be3;
-    }
+  :root[data-theme=light] {
+    --bg: #f6f7fa; --panel: #ffffff; --panel-2: #f0f2f7; --border: #e1e4ec;
+    --text: #161a23; --muted: #5d6578; --accent: var(--brand);
+    color-scheme: light;
   }
+  :root[data-theme=dark] { color-scheme: dark; }
   * { box-sizing: border-box; }
   body {
     margin: 0; background: var(--bg); color: var(--text);
@@ -53,7 +57,7 @@
   }
   header h1 { margin: 0; font-size: 24px; letter-spacing: -.01em; }
   header h1 .brand { color: var(--brand); filter: brightness(1.35); }
-  @media (prefers-color-scheme: light) { header h1 .brand { filter: none; } }
+  :root[data-theme=light] header h1 .brand { filter: none; }
   header .sub { color: var(--muted); font-size: 13px; }
   .spacer { flex: 1; }
   .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -119,6 +123,7 @@
       <input type="search" id="q" placeholder="Filter nodes or devnets…">
       <label class="toggle"><input type="checkbox" id="showAll"> Devnets without Teku</label>
       <button id="refresh">↻ Refresh</button>
+      <button id="theme" title="Switch light/dark mode" aria-label="Switch light/dark mode"></button>
       <a class="gh" href="https://github.com/StefanBratanov/teku-devnets" target="_blank" rel="noopener" title="Source on GitHub" aria-label="Source on GitHub">
         <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
       </a>
@@ -147,6 +152,7 @@
 const FEED = 'https://ethpandaops-platform-production-cartographoor.ams3.cdn.digitaloceanspaces.com/networks.json';
 const CLIENT = 'teku';
 const CLIENT_LOGO = 'teku-logo.png';   // header logo and favicon
+const CLIENT_COLOR = '#2f5be3';        // brand colour: borders, header glow, links
 const REFRESH_MS = 60_000;
 const LAG_WARN = 4;   // slots behind network head before we flag a node
 const GRAFANA = 'https://grafana.observability.ethpandaops.io';
@@ -155,6 +161,7 @@ const LOG_SERVICES = ['beacon', 'validator'];
 const LOG_LEVELS = ['DEBUG', 'INFO', 'WARN', 'ERROR'];   // default level filter; edit in Grafana to narrow it
 
 const $ = (id) => document.getElementById(id);
+document.documentElement.style.setProperty('--brand', CLIENT_COLOR);
 ['logo', 'favicon', 'touch-icon'].forEach(id => $(id)[id === 'logo' ? 'src' : 'href'] = CLIENT_LOGO);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -375,6 +382,14 @@ document.addEventListener('click', (e) => {
 $('q').addEventListener('input', render);
 $('showAll').addEventListener('change', render);
 $('refresh').addEventListener('click', load);
+const themeIcon = () => $('theme').textContent = document.documentElement.dataset.theme === 'light' ? '☾' : '☀';
+$('theme').addEventListener('click', () => {
+  const t = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem('theme', t);
+  themeIcon();
+});
+themeIcon();
 
 load();
 setInterval(load, REFRESH_MS);
