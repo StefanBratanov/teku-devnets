@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Teku · Devnet Nodes</title>
-<link rel="icon" type="image/png" href="teku-logo.png">
-<link rel="apple-touch-icon" href="teku-logo.png">
+<link rel="icon" type="image/png" id="favicon">
+<link rel="apple-touch-icon" id="touch-icon">
 <style>
   :root {
     --bg: #0d0f14;
@@ -108,7 +108,7 @@
 <body>
 <div class="wrap">
   <header>
-    <img class="logo" src="teku-logo.png" alt="Teku"
+    <img class="logo" id="logo" alt="Teku"
          onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'logo-fallback',textContent:'T'}))">
     <div>
       <h1><span class="brand">Teku</span> on ethPandaOps devnets</h1>
@@ -146,6 +146,7 @@
 <script>
 const FEED = 'https://ethpandaops-platform-production-cartographoor.ams3.cdn.digitaloceanspaces.com/networks.json';
 const CLIENT = 'teku';
+const CLIENT_LOGO = 'teku-logo.png';   // header logo and favicon
 const REFRESH_MS = 60_000;
 const LAG_WARN = 4;   // slots behind network head before we flag a node
 const GRAFANA = 'https://grafana.observability.ethpandaops.io';
@@ -154,6 +155,7 @@ const LOG_SERVICES = ['beacon', 'validator'];
 const LOG_LEVELS = ['DEBUG', 'INFO', 'WARN', 'ERROR'];   // default level filter; edit in Grafana to narrow it
 
 const $ = (id) => document.getElementById(id);
+['logo', 'favicon', 'touch-icon'].forEach(id => $(id)[id === 'logo' ? 'src' : 'href'] = CLIENT_LOGO);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 async function getJSON(url, ms = 15000) {
