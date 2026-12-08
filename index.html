@@ -143,6 +143,9 @@ const FEED = 'https://ethpandaops-platform-production-cartographoor.ams3.cdn.dig
 const CLIENT = 'teku';
 const REFRESH_MS = 60_000;
 const LAG_WARN = 4;   // slots behind network head before we flag a node
+const GRAFANA = 'https://grafana.observability.ethpandaops.io';
+const LOGS_DS = 'clickhouse-raw';
+const LOG_SERVICES = ['beacon', 'validator'];
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -209,6 +212,39 @@ async function loadNetwork(id, meta) {
   };
 }
 
+// Grafana Explore link to the node's Teku logs (OTel logs in ClickHouse).
+// WHERE uses real column names, not aliases, so Grafana's log-volume query works too.
+function logsUrl(network, host) {
+  const sq = (v) => `'${String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+  const sql = [
+    `SELECT Timestamp AS "timestamp", Body AS "body", SeverityText AS "level", LogAttributes AS "labels", ServiceName,`,
+    `  ResourceAttributes['host.name'] AS host, ResourceAttributes['network'] AS network`,
+    `FROM "external"."otel_logs"`,
+    `WHERE ( Timestamp >= $__fromTime AND Timestamp <= $__toTime )`,
+    `  AND ( ResourceAttributes['network'] = ${sq(network)} )`,
+    `  AND ( ResourceAttributes['host.name'] = ${sq(host)} )`,
+    `  AND ( ServiceName IN (${LOG_SERVICES.map(sq).join(', ')}) )`,
+    `ORDER BY Timestamp DESC`,
+    `LIMIT 1000`,
+  ].join('\n');
+  const panes = {
+    logs: {
+      datasource: LOGS_DS,
+      queries: [{
+        refId: 'A',
+        datasource: { type: 'grafana-clickhouse-datasource', uid: LOGS_DS },
+        editorType: 'sql',
+        queryType: 'logs',
+        format: 2,
+        rawSql: sql,
+      }],
+      range: { from: 'now-1h', to: 'now' },
+      panelsState: { logs: { visualisationType: 'logs' } },
+    },
+  };
+  return `${GRAFANA}/explore?schemaVersion=1&orgId=1&panes=${encodeURIComponent(JSON.stringify(panes))}`;
+}
+
 function statusClass(n, netSlot) {
   if (n.status === 'online') {
     if (netSlot != null && n.head != null && netSlot - n.head > LAG_WARN) return 'warn';
@@ -250,17 +286,15 @@ function renderNet(net, q) {
     body = `<div class="empty">No nodes match the filter.</div>`;
   } else {
     body = `<div class="table-wrap"><table>
-      <thead><tr><th>Node</th><th>EL</th><th>Status</th><th class="num">Head slot</th><th class="num">Lag</th>
-      <th class="num">Peers (in/out)</th><th>Version</th><th>Endpoints</th></tr></thead><tbody>
+      <thead><tr><th>Node</th><th>EL</th><th>Status</th><th class="num">Head slot</th>
+      <th class="num">Peers (in/out)</th><th>Version</th><th>Endpoints</th><th>Logs</th></tr></thead><tbody>
       ${nodes.map(n => {
         const cls = statusClass(n, netSlot);
-        const lag = netSlot != null && n.head != null ? netSlot - n.head : null;
         return `<tr>
           <td><b>${esc(n.name)}</b></td>
           <td>${esc(n.el) || '<span class="muted">–</span>'}</td>
           <td><span class="dot ${cls}"></span>${esc(n.status)}</td>
           <td class="num">${n.head ?? '<span class="muted">–</span>'}</td>
-          <td class="num ${lag > LAG_WARN ? '' : 'muted'}" style="${lag > LAG_WARN ? 'color:var(--warn)' : ''}">${lag ?? '–'}</td>
           <td class="num">${n.peers ?? '–'}${n.peersIn != null ? ` <span class="muted">(${n.peersIn}/${n.peersOut})</span>` : ''}</td>
           <td><span class="mono ver" title="${esc(n.version || n.image)}">${esc(shortVersion(n.version) || n.image) || '–'}</span></td>
           <td class="mono">
@@ -268,6 +302,7 @@ function renderNet(net, q) {
             ${n.rpc ? `rpc<button class="copy" data-copy="${esc(n.rpc)}" title="Copy ${esc(n.rpc)}">⧉</button>` : ''}
             ssh<button class="copy" data-copy="${esc(n.ssh)}" title="Copy ${esc(n.ssh)}">⧉</button>
           </td>
+          <td><a href="${esc(logsUrl(id, n.name))}" target="_blank" rel="noopener" title="Teku beacon + validator logs in Grafana (last 1h)">Logs ↗</a></td>
         </tr>`;
       }).join('')}
       </tbody></table></div>`;
