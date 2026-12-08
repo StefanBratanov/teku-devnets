@@ -187,7 +187,7 @@ function shortVersion(v) {
 
 // Last good response per devnet + Dora call, so a failed refresh keeps showing (stale) data.
 const cache = {};
-const DORA_SOURCES = { clients: 'clients', overview: 'overview', validators: 'validators', splits: 'splits', forks: 'forks', proposals: 'proposals' };
+const DORA_SOURCES = { clients: 'clients', overview: 'overview', validators: 'validators', splits: 'participation', proposals: 'proposals' };
 
 // Resolve a settled request: fresh data, else the last good copy (marked stale in `health`), else null (failed).
 function settle(id, key, r, health) {
@@ -210,20 +210,18 @@ async function fetchProposals(dora, minSlot) {
 
 async function loadNetwork(id, meta) {
   const dora = meta.serviceUrls?.dora || `https://dora.${id}.ethpandaops.io`;
-  const [inv, clientsR, overviewR, activityR, splitsR, forksR] = await Promise.allSettled([
+  const [inv, clientsR, overviewR, activityR, splitsR] = await Promise.allSettled([
     getJSON(`https://config.${id}.ethpandaops.io/api/v1/nodes/inventory`),
     getJSON(`${dora}/api/v1/clients/consensus`),
     getJSON(`${dora}/api/v1/network/overview`),
     getJSON(`${dora}/api/v1/validators/activity?group=3&limit=1000&search=${encodeURIComponent(CLIENT)}`),
     getJSON(`${dora}/api/v1/network/splits`),
-    getJSON(`${dora}/api/v1/network/client_head_forks`),
   ]);
   const health = {};   // key -> { err, staleSince } for Dora calls that failed this refresh
   const clientsRes = settle(id, 'clients', clientsR, health);
   const ov = settle(id, 'overview', overviewR, health)?.data ?? null;
   const activity = settle(id, 'validators', activityR, health)?.data ?? null;
   const splitsData = settle(id, 'splits', splitsR, health)?.data ?? null;
-  const forksData = settle(id, 'forks', forksR, health)?.data ?? null;
 
   // Recent proposals: one Dora query per devnet (proposer_name matches by substring), grouped by node.
   // Per-node queries get rate-limited by Dora.
@@ -239,13 +237,8 @@ async function loadNetwork(id, meta) {
   // Validators per node: Dora groups validators by name, which matches the node name
   const valsByName = activity ? Object.fromEntries((activity.groups || []).map(g => [g.group, g])) : null;
 
-  // Forks: canonical head from splits; each node's fork from client_head_forks
+  // Participation of the canonical chain, from Dora's network splits
   const splits = splitsData?.splits || [];
-  const forks = forksData?.forks || [];
-  const canonical = splits.find(x => x.is_canonical)
-    || (forks.length ? { head_root: [...forks].sort((a, b) => b.clients.length - a.clients.length)[0].head_root } : null);
-  const forkByName = {};
-  forks.forEach(f => f.clients.forEach(c => { forkByName[c.name] = { root: f.head_root, slot: f.head_slot, distance: c.distance }; }));
 
   const pairs = inv.status === 'fulfilled' ? (inv.value.ethereum_pairs || {}) : {};
   const doraClients = clientsRes?.clients || [];
@@ -275,8 +268,6 @@ async function loadNetwork(id, meta) {
       peersOut: d?.peers_outbound,
       version: d?.version || '',
       vals: valsByName?.[name] || null,
-      offFork: !!(canonical && forkByName[name] && forkByName[name].root !== canonical.head_root),
-      fork: forkByName[name] || null,
       proposals: null,
     };
   });
@@ -341,7 +332,6 @@ function logsUrl(network, host) {
 }
 
 function statusClass(n, netSlot) {
-  if (n.offFork) return 'bad';
   if (n.status === 'online') {
     if (netSlot != null && n.head != null && netSlot - n.head > LAG_WARN) return 'warn';
     return 'ok';
@@ -377,9 +367,6 @@ function renderNet(net, q) {
     const cls = part >= 90 ? 'ok' : part >= 66.7 ? 'warn' : 'bad';
     fin += `<span class="chip ${cls}" title="Last epoch participation on the canonical chain: ${esc(canon.last_epoch_participation.map(x => x.toFixed(1) + '%').join(', '))}">participation ${part.toFixed(1)}%</span>`;
   }
-  if (net.splits.length > 1) {
-    fin += `<span class="chip bad" title="Competing chain heads in Dora's network splits view">⚠ ${net.splits.length} forks</span>`;
-  }
 
   const su = meta.serviceUrls || {};
   const links = [
@@ -406,7 +393,7 @@ function renderNet(net, q) {
         return `<tr>
           <td><b>${esc(n.name)}</b></td>
           <td>${esc(n.el) || '<span class="muted">–</span>'}</td>
-          <td>${mark(net, 'clients', `<span class="dot ${cls}"></span>${esc(n.status)}`)}${n.offFork ? ` <span class="chip bad" title="Head ${esc(n.fork.root)} at slot ${n.fork.slot} is not the canonical head">other fork</span>` : ''}${net.health.forks && !net.health.forks.staleSince ? ` <span class="err" title="Fork check unavailable: Dora forks request failed: ${esc(net.health.forks.err)}">fork?</span>` : ''}</td>
+          <td>${mark(net, 'clients', `<span class="dot ${cls}"></span>${esc(n.status)}`)}</td>
           <td class="num">${mark(net, 'clients', n.head ?? '<span class="muted">–</span>')}</td>
           <td class="num">${mark(net, 'clients', `${n.peers ?? '–'}${n.peersIn != null ? ` <span class="muted">(${n.peersIn}/${n.peersOut})</span>` : ''}`)}</td>
           <td class="num">${mark(net, 'validators', n.vals ? `${n.vals.validators}${n.vals.offline ? ` <span style="color:var(--bad)">(${n.vals.offline} offline)</span>` : ''}${n.vals.slashed ? ` <span style="color:var(--bad)">${n.vals.slashed} slashed</span>` : ''}` : '<span class="muted">–</span>')}</td>

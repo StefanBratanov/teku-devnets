@@ -10,9 +10,8 @@ For each active devnet that has Teku nodes:
 
 - Finality status, current epoch and slot, and the consensus client mix
 - Links to the devnet's Dora, Forky, Forkmon, Assertoor, checkpoint sync and config pages
-- Last-epoch participation, and a warning when the network has split into competing forks
+- Last-epoch participation
 - Per Teku node: execution client pair, status, head slot, peers (inbound/outbound), validators (with offline/slashed counts), recent block proposals (proposed / missed / orphaned) and version
-- A red "other fork" marker on any Teku node whose head is not on the canonical chain
 - Copy buttons for the node's beacon API, execution RPC and SSH host
 - A **Logs** link that opens the node's Teku logs in [ethPandaOps Grafana](https://grafana.observability.ethpandaops.io)
 
@@ -24,7 +23,7 @@ Everything is fetched in the browser; there is no backend.
 
 - [ethPandaOps networks feed](https://ethpandaops-platform-production-cartographoor.ams3.cdn.digitaloceanspaces.com/networks.json) for active devnets
 - `https://config.<network>.ethpandaops.io/api/v1/nodes/inventory` for each devnet's nodes
-- Each devnet's Dora API for client status, network overview, validator activity, proposals, network splits and client head forks
+- Each devnet's Dora API for client status, network overview, validator activity, proposals and participation (network splits)
 
 ## When Dora calls fail
 
