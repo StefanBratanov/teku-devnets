@@ -151,7 +151,7 @@ const LAG_WARN = 4;   // slots behind network head before we flag a node
 const GRAFANA = 'https://grafana.observability.ethpandaops.io';
 const LOGS_DS = 'clickhouse-raw';
 const LOG_SERVICES = ['beacon', 'validator'];
-const LOG_LEVELS = ['DEBUG', 'INFO'];   // default level filter; edit in Grafana to see WARN/ERROR
+const LOG_LEVELS = ['DEBUG', 'INFO', 'WARN', 'ERROR'];   // default level filter; edit in Grafana to narrow it
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
