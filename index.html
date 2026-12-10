@@ -285,7 +285,8 @@ async function loadNetwork(id, meta) {
       elFromName: !p.execution?.client && !!elFromName(name),
       image: p.consensus?.image || '',
       beacon: p.consensus?.beacon_uri || `https://bn-${name}.srv.${id}.ethpandaops.io`,
-      rpc: p.execution?.rpc_uri || '',
+      // Same pattern as the beacon fallback; only when we know the node has an EL
+      rpc: p.execution?.rpc_uri || (p.execution?.client || elFromName(name) ? `https://rpc-${name}.srv.${id}.ethpandaops.io` : ''),
       ssh: `${name}.srv.${id}.ethpandaops.io`,
       status: d?.status || 'unknown',
       head: d?.head_slot,
