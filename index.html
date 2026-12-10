@@ -160,6 +160,7 @@ const CLIENT_COLOR = '#2f5be3';        // brand colour: borders, header glow, li
 const REFRESH_MS = 60_000;
 const LAG_WARN = 4;   // slots behind network head before we flag a node
 const PROPOSAL_EPOCHS = 50;   // look-back window for the Proposals column
+const PROPOSALS_REFRESH_MS = 5 * 60_000;   // proposals are the heaviest Dora call; refetch at most every 5 min
 const SLOTS_PER_EPOCH = 32;
 const GRAFANA = 'https://grafana.observability.ethpandaops.io';
 const LOGS_DS = 'clickhouse-raw';
@@ -228,7 +229,10 @@ async function loadNetwork(id, meta) {
   // Recent proposals: one Dora query per devnet (proposer_name matches by substring), grouped by node.
   // Per-node queries get rate-limited by Dora.
   let slots = null;
-  if (ov?.current_slot != null) {
+  const cachedProposals = cache[`${id}:proposals`];
+  if (cachedProposals && Date.now() - cachedProposals.at < PROPOSALS_REFRESH_MS) {
+    slots = cachedProposals.data;
+  } else if (ov?.current_slot != null) {
     const minSlot = Math.max(0, ov.current_slot - PROPOSAL_EPOCHS * SLOTS_PER_EPOCH);
     const [pr] = await Promise.allSettled([fetchProposals(dora, minSlot)]);
     slots = settle(id, 'proposals', pr, health);
@@ -354,6 +358,10 @@ function doraChip(net) {
   if (!keys.length) return '';
   const all = keys.length === Object.keys(DORA_SOURCES).length;
   const tip = keys.map(k => `${DORA_SOURCES[k]}: ${net.health[k].err}${net.health[k].staleSince ? ` (showing data from ${new Date(net.health[k].staleSince).toLocaleTimeString()})` : ''}`).join('\n');
+  // Dora rate-limits per IP: about 10 requests in a burst, refilling about 1 per second
+  if (keys.some(k => net.health[k].err.includes('HTTP 429'))) {
+    return `<span class="chip warn" title="${esc(tip)}">Dora rate limit hit · wait a few seconds, then refresh</span>`;
+  }
   return `<span class="chip ${all ? 'bad' : 'warn'}" title="${esc(tip)}">${all ? 'Dora unavailable' : `Dora partial: ${keys.map(k => DORA_SOURCES[k]).join(', ')}`}</span>`;
 }
 
