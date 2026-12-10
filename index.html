@@ -108,6 +108,8 @@
   .ver { max-width: 280px; overflow: hidden; text-overflow: ellipsis; display: inline-block; vertical-align: bottom; }
   .err { color: var(--warn); font-weight: 600; cursor: help; }
   .stale { color: var(--warn); font-size: 11px; cursor: help; }
+  .notice { margin-bottom: 18px; padding: 12px 16px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
+            background: color-mix(in srgb, var(--warn) 12%, var(--panel)); }
   .empty { padding: 14px 18px; color: var(--muted); }
   .error { padding: 14px 18px; color: var(--bad); }
   footer { color: var(--muted); font-size: 12px; margin-top: 30px; }
@@ -160,7 +162,7 @@ const CLIENT_COLOR = '#2f5be3';        // brand colour: borders, header glow, li
 const REFRESH_MS = 60_000;
 const LAG_WARN = 4;   // slots behind network head before we flag a node
 const PROPOSAL_EPOCHS = 50;   // look-back window for the Proposals column
-const PROPOSALS_REFRESH_MS = 5 * 60_000;   // proposals are the heaviest Dora call; refetch at most every 5 min
+const PROPOSALS_REFRESH_MS = 2 * 60_000;   // proposals are the heaviest Dora call; refetch at most every 2 min
 const SLOTS_PER_EPOCH = 32;
 const GRAFANA = 'https://grafana.observability.ethpandaops.io';
 const LOGS_DS = 'clickhouse-raw';
@@ -176,7 +178,13 @@ async function getJSON(url, ms = 15000) {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), ms);
   try {
-    const r = await fetch(url, { signal: ctl.signal });
+    let r;
+    try { r = await fetch(url, { signal: ctl.signal }); }
+    catch (e) {
+      if (e.name === 'AbortError') throw new Error('timeout');
+      // Browsers hide responses without CORS headers (e.g. Dora's 429s) behind a generic network error
+      throw new Error('network error');
+    }
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     return await r.json();
   } finally { clearTimeout(t); }
@@ -209,6 +217,13 @@ async function fetchProposals(dora, minSlot) {
     if (batch.length < 1000) break;
   }
   return slots;
+}
+
+// ethPandaOps node names follow <cl>-<el>-<n> (e.g. teku-geth-3); used when the inventory has no entry for a node
+const KNOWN_ELS = ['geth', 'nethermind', 'besu', 'erigon', 'reth', 'nimbusel', 'ethrex'];
+function elFromName(name) {
+  const el = name.split('-')[1];
+  return KNOWN_ELS.includes(el) ? el : '';
 }
 
 async function loadNetwork(id, meta) {
@@ -266,7 +281,8 @@ async function loadNetwork(id, meta) {
     const d = byName[name];
     return {
       name,
-      el: p.execution?.client || '',
+      el: p.execution?.client || elFromName(name),
+      elFromName: !p.execution?.client && !!elFromName(name),
       image: p.consensus?.image || '',
       beacon: p.consensus?.beacon_uri || `https://bn-${name}.srv.${id}.ethpandaops.io`,
       rpc: p.execution?.rpc_uri || '',
@@ -353,14 +369,26 @@ function statusClass(n, netSlot) {
   return 'bad';
 }
 
+// Dora rate-limits per IP (about 10 requests in a burst, refilling about 1 per second).
+// Its 429 responses carry no CORS headers, so in a browser they surface as a generic network error.
+// Treat failures as a rate limit when Dora is otherwise reachable: some of its calls worked this refresh,
+// we had data from it before, or the devnet's inventory responded.
+function isRateLimited(net) {
+  const h = Object.values(net.health).filter(x => x.err !== 'needs network overview');
+  if (!h.length) return false;
+  if (h.some(x => x.err.includes('HTTP 429'))) return true;
+  if (!h.every(x => x.err === 'network error')) return false;
+  const someOk = Object.keys(net.health).length < Object.keys(DORA_SOURCES).length;
+  return someOk || h.some(x => x.staleSince) || !net.invError;
+}
+
 function doraChip(net) {
   const keys = Object.keys(net.health);
   if (!keys.length) return '';
   const all = keys.length === Object.keys(DORA_SOURCES).length;
   const tip = keys.map(k => `${DORA_SOURCES[k]}: ${net.health[k].err}${net.health[k].staleSince ? ` (showing data from ${new Date(net.health[k].staleSince).toLocaleTimeString()})` : ''}`).join('\n');
-  // Dora rate-limits per IP: about 10 requests in a burst, refilling about 1 per second
-  if (keys.some(k => net.health[k].err.includes('HTTP 429'))) {
-    return `<span class="chip warn" title="${esc(tip)}">Dora rate limit hit · wait a few seconds, then refresh</span>`;
+  if (isRateLimited(net)) {
+    return `<span class="chip warn" title="${esc(tip)}">⏳ Dora rate limit hit · please wait a minute, then refresh</span>`;
   }
   return `<span class="chip ${all ? 'bad' : 'warn'}" title="${esc(tip)}">${all ? 'Dora unavailable' : `Dora partial: ${keys.map(k => DORA_SOURCES[k]).join(', ')}`}</span>`;
 }
@@ -410,7 +438,7 @@ function renderNet(net, q) {
         const cls = statusClass(n, netSlot);
         return `<tr>
           <td><b>${esc(n.name)}</b></td>
-          <td>${esc(n.el) || '<span class="muted">–</span>'}</td>
+          <td${n.elFromName ? ' title="From the node name (not in the devnet\'s node inventory)"' : ''}>${esc(n.el) || '<span class="muted">–</span>'}</td>
           <td>${mark(net, 'clients', `<span class="dot ${cls}"></span>${esc(n.status)}`)}</td>
           <td class="num">${mark(net, 'clients', n.head ?? '<span class="muted">–</span>')}</td>
           <td class="num">${mark(net, 'clients', `${n.peers ?? '–'}${n.peersIn != null ? ` <span class="muted">(${n.peersIn}/${n.peersOut})</span>` : ''}`)}</td>
@@ -452,7 +480,11 @@ function render() {
   const showAll = $('showAll').checked;
   let nets = state.filter(n => showAll || n.nodes.length || (n.invError && !n.unreachable));
   if (q) nets = nets.filter(n => n.id.toLowerCase().includes(q) || n.nodes.some(x => (`${x.name} ${x.el} ${x.version}`).toLowerCase().includes(q)));
-  $('nets').innerHTML = nets.map(n => renderNet(n, n.id.toLowerCase().includes(q) ? '' : q)).join('')
+  const limited = nets.filter(isRateLimited);
+  const banner = limited.length
+    ? `<div class="notice">⏳ <b>You have hit Dora's rate limit</b> on ${limited.map(n => esc(n.id)).join(', ')}. Please wait a minute, then refresh. Values marked <span class="stale">stale</span> are from the last successful load.</div>`
+    : '';
+  $('nets').innerHTML = banner + nets.map(n => renderNet(n, n.id.toLowerCase().includes(q) ? '' : q)).join('')
     || '<div class="net"><div class="empty">Nothing to show.</div></div>';
 
   const all = state.flatMap(n => n.nodes);
