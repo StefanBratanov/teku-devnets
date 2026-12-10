@@ -71,6 +71,8 @@
     display: inline-flex; gap: 6px; align-items: center;
   }
   button:hover { border-color: var(--brand); }
+  .net-refresh { padding: 2px 8px; font-size: 13px; }
+  .net-refresh:disabled { opacity: .6; cursor: wait; }
   input[type=search]:focus { outline: none; border-color: var(--brand); }
   input[type=checkbox] { accent-color: var(--brand); }
   .gh { color: var(--muted); display: inline-flex; padding: 6px; border-radius: 8px; }
@@ -288,7 +290,7 @@ async function loadNetwork(id, meta) {
   }
 
   return {
-    id, meta, dora, nodes, ov, allCl, splits, health,
+    id, meta, dora, nodes, ov, allCl, splits, health, loadedAt: Date.now(),
     invError: inv.status === 'rejected' ? String(inv.reason?.message || inv.reason) : null,
     // Inventory and Dora both down, no Teku nodes known: devnet is likely shut down even if the feed says active
     unreachable: inv.status === 'rejected' && !!health.clients && !nodes.length,
@@ -421,6 +423,7 @@ function renderNet(net, q) {
   return `<section class="net">
     <div class="net-head">
       <h2>${esc(id)}</h2>
+      <button class="net-refresh" data-refresh="${esc(id)}" ${refreshing.has(id) ? 'disabled' : ''} title="Refresh this devnet (last updated ${new Date(net.loadedAt).toLocaleTimeString()})">${refreshing.has(id) ? '…' : '↻'}</button>
       <span class="chip">chain ${esc(meta.chainId ?? '?')}</span>
       ${fin}
       <span class="chip">${net.nodes.length} Teku node${net.nodes.length === 1 ? '' : 's'}</span>
@@ -434,6 +437,7 @@ function renderNet(net, q) {
 }
 
 let state = [];
+const refreshing = new Set();   // devnet ids being refreshed on their own
 
 function render() {
   const q = $('q').value.trim().toLowerCase();
@@ -466,7 +470,20 @@ async function load() {
   }
 }
 
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
+  const r = e.target.closest('[data-refresh]');
+  if (r) {
+    const id = r.dataset.refresh;
+    const net = state.find(n => n.id === id);
+    if (!net || refreshing.has(id)) return;
+    refreshing.add(id); render();
+    try {
+      const fresh = await loadNetwork(id, net.meta);
+      const i = state.findIndex(n => n.id === id);
+      if (i >= 0) state[i] = fresh;
+    } finally { refreshing.delete(id); render(); }
+    return;
+  }
   const b = e.target.closest('[data-copy]');
   if (!b) return;
   navigator.clipboard.writeText(b.dataset.copy).then(() => {
