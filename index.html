@@ -248,8 +248,12 @@ async function loadNetwork(id, meta) {
   const names = new Set(Object.entries(pairs).filter(([, p]) => p.consensus?.client === CLIENT).map(([n]) => n));
   doraClients.filter(c => c.client_type === CLIENT).forEach(c => names.add(c.client_name));
 
+  // CL client mix: inventory and Dora merged by node name (either can be incomplete)
+  const clByNode = {};
+  doraClients.forEach(c => { if (c.client_type) clByNode[c.client_name] = c.client_type; });
+  Object.entries(pairs).forEach(([n, p]) => { if (p.consensus?.client) clByNode[n] = p.consensus.client; });
   const allCl = {};
-  Object.values(pairs).forEach(p => { const c = p.consensus?.client; if (c) allCl[c] = (allCl[c] || 0) + 1; });
+  Object.values(clByNode).forEach(c => { allCl[c] = (allCl[c] || 0) + 1; });
 
   const nodes = [...names].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map(name => {
     const p = pairs[name] || {};
