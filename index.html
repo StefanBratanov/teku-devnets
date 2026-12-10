@@ -290,6 +290,8 @@ async function loadNetwork(id, meta) {
   return {
     id, meta, dora, nodes, ov, allCl, splits, health,
     invError: inv.status === 'rejected' ? String(inv.reason?.message || inv.reason) : null,
+    // Inventory and Dora both down, no Teku nodes known: devnet is likely shut down even if the feed says active
+    unreachable: inv.status === 'rejected' && !!health.clients && !nodes.length,
   };
 }
 
@@ -382,7 +384,9 @@ function renderNet(net, q) {
     .map(([c, n]) => `${c === CLIENT ? '<b>' : ''}${esc(c)} ${n}${c === CLIENT ? '</b>' : ''}`).join(' · ');
 
   let body;
-  if (net.invError && !net.nodes.length) {
+  if (net.unreachable) {
+    body = `<div class="error">Unreachable: node inventory and Dora are not responding (${esc(net.invError)}). The devnet may have been shut down.</div>`;
+  } else if (net.invError && !net.nodes.length) {
     body = `<div class="error">Could not load node inventory: ${esc(net.invError)}</div>`;
   } else if (!net.nodes.length) {
     body = `<div class="empty">No Teku nodes on this devnet.</div>`;
@@ -434,7 +438,7 @@ let state = [];
 function render() {
   const q = $('q').value.trim().toLowerCase();
   const showAll = $('showAll').checked;
-  let nets = state.filter(n => showAll || n.nodes.length || n.invError);
+  let nets = state.filter(n => showAll || n.nodes.length || (n.invError && !n.unreachable));
   if (q) nets = nets.filter(n => n.id.toLowerCase().includes(q) || n.nodes.some(x => (`${x.name} ${x.el} ${x.version}`).toLowerCase().includes(q)));
   $('nets').innerHTML = nets.map(n => renderNet(n, n.id.toLowerCase().includes(q) ? '' : q)).join('')
     || '<div class="net"><div class="empty">Nothing to show.</div></div>';
