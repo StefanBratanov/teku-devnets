@@ -1,0 +1,9 @@
+{
+  "networks": {
+    "hegota-devnet-0": {
+      "repository": "ethpandaops/hegota-devnets",
+      "path": "network-configs/devnet-0",
+      "url": "https://github.com/ethpandaops/hegota-devnets/tree/master/network-configs/devnet-0"
+    }
+  }
+}

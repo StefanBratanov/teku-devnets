@@ -156,6 +156,7 @@
 
 <script>
 const FEED = 'https://ethpandaops-platform-production-cartographoor.ams3.cdn.digitaloceanspaces.com/networks.json';
+const EXTRA_NETWORKS = 'extra-networks.json';
 const CLIENT = 'teku';
 const CLIENT_LOGO = 'teku-logo.png';   // header logo and favicon
 const CLIENT_COLOR = '#2f5be3';        // brand colour: borders, header glow, links
@@ -461,7 +462,8 @@ function renderNet(net, q) {
     <div class="net-head">
       <h2>${esc(id)}</h2>
       <button class="net-refresh" data-refresh="${esc(id)}" ${refreshing.has(id) ? 'disabled' : ''} title="Refresh this devnet (last updated ${new Date(net.loadedAt).toLocaleTimeString()})">${refreshing.has(id) ? '…' : '↻'}</button>
-      <span class="chip">chain ${esc(meta.chainId ?? '?')}</span>
+      ${meta.chainId != null ? `<span class="chip">chain ${esc(meta.chainId)}</span>` : ''}
+      ${meta.discovered ? `<span class="chip" title="Running, but not yet in the ethPandaOps networks feed. Found in ${esc(meta.repository)} by this repo's hourly discovery job.">not in feed yet</span>` : ''}
       ${fin}
       <span class="chip">${net.nodes.length} Teku node${net.nodes.length === 1 ? '' : 's'}</span>
       ${doraChip(net)}
@@ -499,10 +501,18 @@ function render() {
 async function load() {
   $('updated').textContent = 'Refreshing…';
   try {
-    const feed = await getJSON(FEED);
+    // extra-networks.json: running devnets the feed doesn't list yet, found hourly by a GitHub Action
+    const [feedR, extraR] = await Promise.allSettled([getJSON(FEED), getJSON(EXTRA_NETWORKS)]);
+    if (feedR.status === 'rejected') throw feedR.reason;
+    const feed = feedR.value;
     const active = Object.entries(feed.networks || {})
-      .filter(([, m]) => m.status === 'active' && m.selfHostedDns === true)
-      .sort(([a], [b]) => a.localeCompare(b));
+      .filter(([, m]) => m.status === 'active' && m.selfHostedDns === true);
+    const activeIds = new Set(active.map(([id]) => id));
+    const extra = extraR.status === 'fulfilled' ? (extraR.value.networks || {}) : {};
+    Object.entries(extra).forEach(([id, m]) => {
+      if (!activeIds.has(id)) active.push([id, { ...m, status: 'active', selfHostedDns: true, discovered: true }]);
+    });
+    active.sort(([a], [b]) => a.localeCompare(b));
     state = await Promise.all(active.map(([id, m]) => loadNetwork(id, m)));
     render();
     $('updated').textContent = `Updated ${new Date().toLocaleTimeString()} · ${state.length} active devnets`;
