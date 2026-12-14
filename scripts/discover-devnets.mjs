@@ -71,6 +71,22 @@ async function genesisTime(id) {
   }
 }
 
+// Standard service addresses (same pattern as the feed's serviceUrls). The domain has wildcard DNS,
+// so a missing service answers 404: only addresses that respond with 2xx are kept.
+const SERVICES = { dora: 'dora', forky: 'forky', forkmon: 'forkmon', assertoor: 'assertoor', checkpointSync: 'checkpoint-sync' };
+async function serviceUrls(id) {
+  const found = {};
+  await Promise.all(Object.entries(SERVICES).map(async ([key, sub]) => {
+    const url = `https://${sub}.${id}.ethpandaops.io`;
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+      if (r.ok) found[key] = url;
+    } catch { /* not running */ }
+  }));
+  // Fixed key order so the output file stays stable
+  return Object.fromEntries(Object.keys(SERVICES).filter(k => found[k]).map(k => [k, found[k]]));
+}
+
 // Run fn over items with limited concurrency
 async function pool(items, limit, fn) {
   const out = new Array(items.length);
@@ -98,8 +114,9 @@ const candidates = (await pool(repos, 5, async repo => {
 
 const running = (await pool(candidates, 10, async c => (await isRunning(c.id)) ? c : null)).filter(Boolean);
 await pool(running, 5, async c => {
-  const t = await genesisTime(c.id);
+  const [t, urls] = await Promise.all([genesisTime(c.id), serviceUrls(c.id)]);
   if (t) c.genesisConfig = { genesisTime: t };
+  if (Object.keys(urls).length) c.serviceUrls = urls;
 });
 
 // Stable output (no timestamps) so the file only changes when the set of devnets changes
@@ -110,5 +127,5 @@ writeFileSync(OUT, JSON.stringify({ networks }, null, 2) + '\n');
 console.log(`${repos.length} devnet repos, ${candidates.length} devnets not active in the feed, ${running.length} running:`);
 for (const [id, m] of Object.entries(networks)) {
   const t = m.genesisConfig?.genesisTime;
-  console.log(`  ${id}${t ? ` (genesis ${new Date(t * 1000).toISOString()})` : ''}`);
+  console.log(`  ${id}${t ? ` (genesis ${new Date(t * 1000).toISOString()})` : ''} services: ${Object.keys(m.serviceUrls || {}).join(', ') || 'none'}`);
 }

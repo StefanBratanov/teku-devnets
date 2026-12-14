@@ -6,6 +6,13 @@
       "url": "https://github.com/ethpandaops/hegota-devnets/tree/master/network-configs/devnet-0",
       "genesisConfig": {
         "genesisTime": 1797247200
+      },
+      "serviceUrls": {
+        "dora": "https://dora.hegota-devnet-0.ethpandaops.io",
+        "forky": "https://forky.hegota-devnet-0.ethpandaops.io",
+        "forkmon": "https://forkmon.hegota-devnet-0.ethpandaops.io",
+        "assertoor": "https://assertoor.hegota-devnet-0.ethpandaops.io",
+        "checkpointSync": "https://checkpoint-sync.hegota-devnet-0.ethpandaops.io"
       }
     }
   }
