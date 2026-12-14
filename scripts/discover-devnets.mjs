@@ -57,6 +57,20 @@ async function isRunning(id) {
   }
 }
 
+// Genesis time = MIN_GENESIS_TIME + GENESIS_DELAY from the devnet's CL config (matches the feed's genesisTime)
+async function genesisTime(id) {
+  try {
+    const r = await fetch(`https://config.${id}.ethpandaops.io/cl/config.yaml`, { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return null;
+    const yaml = await r.text();
+    const num = (key) => Number(yaml.match(new RegExp(`^${key}:\\s*(\\d+)`, 'm'))?.[1]);
+    const t = num('MIN_GENESIS_TIME') + (num('GENESIS_DELAY') || 0);
+    return Number.isFinite(t) && t > 0 ? t : null;
+  } catch {
+    return null;
+  }
+}
+
 // Run fn over items with limited concurrency
 async function pool(items, limit, fn) {
   const out = new Array(items.length);
@@ -83,6 +97,10 @@ const candidates = (await pool(repos, 5, async repo => {
 })).flat().filter(c => !activeInFeed.has(c.id));
 
 const running = (await pool(candidates, 10, async c => (await isRunning(c.id)) ? c : null)).filter(Boolean);
+await pool(running, 5, async c => {
+  const t = await genesisTime(c.id);
+  if (t) c.genesisConfig = { genesisTime: t };
+});
 
 // Stable output (no timestamps) so the file only changes when the set of devnets changes
 const networks = Object.fromEntries(running.sort((a, b) => a.id.localeCompare(b.id))
@@ -90,4 +108,7 @@ const networks = Object.fromEntries(running.sort((a, b) => a.id.localeCompare(b.
 writeFileSync(OUT, JSON.stringify({ networks }, null, 2) + '\n');
 
 console.log(`${repos.length} devnet repos, ${candidates.length} devnets not active in the feed, ${running.length} running:`);
-for (const id of Object.keys(networks)) console.log(`  ${id}`);
+for (const [id, m] of Object.entries(networks)) {
+  const t = m.genesisConfig?.genesisTime;
+  console.log(`  ${id}${t ? ` (genesis ${new Date(t * 1000).toISOString()})` : ''}`);
+}

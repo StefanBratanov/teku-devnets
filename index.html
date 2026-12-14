@@ -85,7 +85,10 @@
 
   .net { background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--brand); border-radius: 14px; margin-bottom: 18px; overflow: hidden; }
   .net-head { padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; border-bottom: 1px solid var(--border); }
-  .net-head h2 { margin: 0; font-size: 17px; }
+  .net-head h2 { margin: 0; font-size: 17px; cursor: pointer; }
+  .net.collapsed .net-head { border-bottom: 0; }
+  .net-toggle { padding: 0 6px; border: 0; background: none; color: var(--muted); font-size: 14px; }
+  .net-toggle:hover { color: var(--text); }
   .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--border); white-space: nowrap; }
   .chip.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
   .chip.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
@@ -128,6 +131,7 @@
     <div class="controls">
       <input type="search" id="q" placeholder="Filter nodes or devnets…">
       <label class="toggle"><input type="checkbox" id="showAll"> Devnets without Teku</label>
+      <button id="toggleAll" title="Collapse or expand all devnets">Collapse all</button>
       <button id="refresh">↻ Refresh</button>
       <button id="theme" title="Switch light/dark mode" aria-label="Switch light/dark mode"></button>
       <a class="gh" href="https://github.com/StefanBratanov/teku-devnets" target="_blank" rel="noopener" title="Source on GitHub" aria-label="Source on GitHub">
@@ -458,10 +462,14 @@ function renderNet(net, q) {
       </tbody></table></div>`;
   }
 
-  return `<section class="net">
+  const isCollapsed = collapsed.has(id);
+  const gt = meta.genesisConfig?.genesisTime;
+  return `<section class="net${isCollapsed ? ' collapsed' : ''}">
     <div class="net-head">
-      <h2>${esc(id)}</h2>
+      <button class="net-toggle" data-toggle="${esc(id)}" aria-expanded="${!isCollapsed}" title="${isCollapsed ? 'Expand' : 'Collapse'}">${isCollapsed ? '▸' : '▾'}</button>
+      <h2 data-toggle="${esc(id)}">${esc(id)}</h2>
       <button class="net-refresh" data-refresh="${esc(id)}" ${refreshing.has(id) ? 'disabled' : ''} title="Refresh this devnet (last updated ${new Date(net.loadedAt).toLocaleTimeString()})">${refreshing.has(id) ? '…' : '↻'}</button>
+      ${gt ? `<span class="chip" title="Genesis ${esc(new Date(gt * 1000).toLocaleString())}">genesis ${ago(gt)}</span>` : ''}
       ${meta.chainId != null ? `<span class="chip">chain ${esc(meta.chainId)}</span>` : ''}
       ${meta.discovered ? `<span class="chip" title="Running, but not yet in the ethPandaOps networks feed. Found in ${esc(meta.repository)} by this repo's hourly discovery job.">not in feed yet</span>` : ''}
       ${fin}
@@ -470,19 +478,32 @@ function renderNet(net, q) {
       <div class="spacer"></div>
       <div class="links">${links}</div>
     </div>
-    ${clMix ? `<div class="empty" style="padding:8px 18px;border-bottom:1px solid var(--border);font-size:12px">CL clients: ${clMix}</div>` : ''}
-    ${body}
+    ${isCollapsed ? '' : `${clMix ? `<div class="empty" style="padding:8px 18px;border-bottom:1px solid var(--border);font-size:12px">CL clients: ${clMix}</div>` : ''}
+    ${body}`}
   </section>`;
 }
 
 let state = [];
 const refreshing = new Set();   // devnet ids being refreshed on their own
+// Collapsed devnets, remembered in this browser
+const collapsed = new Set((() => { try { return JSON.parse(localStorage.getItem('collapsed') || '[]'); } catch { return []; } })());
+const saveCollapsed = () => { try { localStorage.setItem('collapsed', JSON.stringify([...collapsed])); } catch {} };
+
+// "3h ago" / "5d ago" from a unix time in seconds
+function ago(t) {
+  const s = Date.now() / 1000 - t;
+  if (s < 0) return `in ${Math.ceil(-s / 3600)}h`;
+  if (s < 3600) return `${Math.max(1, Math.floor(s / 60))}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86400)}d ago`;
+}
 
 function render() {
   const q = $('q').value.trim().toLowerCase();
   const showAll = $('showAll').checked;
   let nets = state.filter(n => showAll || n.nodes.length || (n.invError && !n.unreachable));
   if (q) nets = nets.filter(n => n.id.toLowerCase().includes(q) || n.nodes.some(x => (`${x.name} ${x.el} ${x.version}`).toLowerCase().includes(q)));
+  $('toggleAll').textContent = state.some(n => !collapsed.has(n.id)) ? 'Collapse all' : 'Expand all';
   const limited = nets.filter(isRateLimited);
   const banner = limited.length
     ? `<div class="notice">⏳ <b>You have hit Dora's rate limit</b> on ${limited.map(n => esc(n.id)).join(', ')}. Please wait a minute, then refresh. Values marked <span class="stale">stale</span> are from the last successful load.</div>`
@@ -512,7 +533,9 @@ async function load() {
     Object.entries(extra).forEach(([id, m]) => {
       if (!activeIds.has(id)) active.push([id, { ...m, status: 'active', selfHostedDns: true, discovered: true }]);
     });
-    active.sort(([a], [b]) => a.localeCompare(b));
+    // Newest devnet first (by genesis time); devnets without one go last
+    const genesis = (m) => m.genesisConfig?.genesisTime ?? -Infinity;
+    active.sort(([a, ma], [b, mb]) => genesis(mb) - genesis(ma) || a.localeCompare(b));
     state = await Promise.all(active.map(([id, m]) => loadNetwork(id, m)));
     render();
     $('updated').textContent = `Updated ${new Date().toLocaleTimeString()} · ${state.length} active devnets`;
@@ -522,6 +545,21 @@ async function load() {
 }
 
 document.addEventListener('click', async (e) => {
+  const tg = e.target.closest('[data-toggle]');
+  if (tg) {
+    const id = tg.dataset.toggle;
+    collapsed.has(id) ? collapsed.delete(id) : collapsed.add(id);
+    saveCollapsed(); render();
+    return;
+  }
+  const allBtn = e.target.closest('#toggleAll');
+  if (allBtn) {
+    const ids = state.map(n => n.id);
+    const anyOpen = ids.some(id => !collapsed.has(id));
+    ids.forEach(id => anyOpen ? collapsed.add(id) : collapsed.delete(id));
+    saveCollapsed(); render();
+    return;
+  }
   const r = e.target.closest('[data-refresh]');
   if (r) {
     const id = r.dataset.refresh;
