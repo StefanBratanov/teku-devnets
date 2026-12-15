@@ -45,7 +45,7 @@ You need access to the ethPandaOps Grafana for these links to work.
 
 ## Devnets missing from the feed
 
-New devnets can take a while to appear in the ethPandaOps networks feed. A GitHub Action (`.github/workflows/discover-devnets.yml`) runs hourly and scans the `ethpandaops/*-devnets` repos. A repo `<name>-devnets` with a folder `network-configs/<dir>` is devnet `<name>-<dir>`. Every devnet the feed doesn't list as active, but whose node inventory responds, is written to `extra-networks.json` with its genesis time (`MIN_GENESIS_TIME + GENESIS_DELAY` from its CL config), and committed when the list changes. The page merges that file with the feed (the feed wins) and labels those devnets "not in feed yet".
+New devnets can take a while to appear in the ethPandaOps networks feed. A GitHub Action (`.github/workflows/discover.yml`) runs hourly and scans the `ethpandaops/*-devnets` repos. A repo `<name>-devnets` with a folder `network-configs/<dir>` is devnet `<name>-<dir>`. Every devnet the feed doesn't list as active, but whose node inventory responds, is written to `extra-networks.json` with its genesis time (`MIN_GENESIS_TIME + GENESIS_DELAY` from its CL config), and committed when the list changes. The page merges that file with the feed (the feed wins) and labels those devnets "not in feed yet".
 
 To run it by hand: `GITHUB_TOKEN=$(gh auth token) node scripts/discover-devnets.mjs`, or trigger the workflow from the Actions tab.
 
