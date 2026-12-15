@@ -4,7 +4,7 @@ name: Discover devnets
 # collect the spec notes of live and upcoming devnets (specs.json), and commit when either changes.
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '58 * * * *'
   workflow_dispatch:
 
 permissions:
