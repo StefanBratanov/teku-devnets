@@ -1,7 +1,7 @@
 name: Discover devnets
 
-# Hourly: find running ethPandaOps devnets that aren't in the networks feed yet,
-# and commit extra-networks.json when the list changes.
+# Hourly: find running ethPandaOps devnets that aren't in the networks feed yet (extra-networks.json),
+# collect the spec notes of live and upcoming devnets (specs.json), and commit when either changes.
 on:
   schedule:
     - cron: '17 * * * *'
@@ -31,18 +31,21 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/discover-devnets.mjs extra-networks.json
 
+      - name: Collect devnet specs
+        run: node scripts/devnet-specs.mjs specs.json extra-networks.json
+
       # A push made with GITHUB_TOKEN doesn't trigger the deploy workflow, so start it here.
       - name: Commit and push if changed, then deploy
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git add extra-networks.json
+          git add extra-networks.json specs.json
           if git diff --cached --quiet; then
             echo "No change"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Update discovered devnets"
+          git commit -m "Update discovered devnets and specs"
           git push
           gh workflow run deploy.yml --ref master

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teku · Devnet Specs</title>
+<link rel="icon" type="image/png" id="favicon">
+<link rel="apple-touch-icon" id="touch-icon">
+<script>
+  document.documentElement.dataset.theme = localStorage.getItem('theme')
+    || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+</script>
+<link rel="stylesheet" href="style.css">
+<style>
+  .spec { background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--brand); border-radius: 14px; margin-bottom: 18px; overflow: hidden; scroll-margin-top: 16px; }
+  .spec:target { box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 60%, transparent); }
+  .spec-head { padding: 14px 18px; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; border-bottom: 1px solid var(--border); }
+  .spec-head h2 { margin: 0; font-size: 17px; }
+  .spec-head h2 a { color: inherit; }
+  .chip.live { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+  .chip.upcoming { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+  .spec-sum { padding: 12px 18px; display: grid; gap: 10px; }
+  .spec-sum .row { display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
+  .spec-sum .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
+  .spec-sum p { margin: 0; }
+  .spec-sum ul { margin: 0; padding-left: 18px; }
+  .spec-sum li { margin: 2px 0; }
+  .bar { display: inline-block; width: 120px; height: 6px; border-radius: 99px; background: var(--panel-2); vertical-align: middle; margin-right: 8px; overflow: hidden; }
+  .bar > i { display: block; height: 100%; background: var(--ok); }
+  details.full { border-top: 1px solid var(--border); }
+  details.full > summary { padding: 10px 18px; cursor: pointer; color: var(--accent); font-size: 13px; }
+  .md { padding: 4px 22px 18px; overflow-x: auto; font-size: 14px; }
+  .md h1 { font-size: 20px; } .md h2 { font-size: 17px; margin-top: 22px; } .md h3 { font-size: 15px; }
+  .md table { width: auto; margin: 8px 0; }
+  .md th, .md td { white-space: normal; border: 1px solid var(--border); padding: 5px 9px; }
+  .md code { font-family: var(--mono); font-size: 12px; background: var(--panel-2); padding: 1px 4px; border-radius: 4px; }
+  .md pre { background: var(--panel-2); padding: 10px 12px; border-radius: 8px; overflow-x: auto; }
+  .md pre code { background: none; padding: 0; }
+  .md ul.contains-task-list, .md li.task-list-item { list-style: none; }
+  .callout { border-radius: 10px; padding: 8px 14px; margin: 10px 0; border: 1px solid var(--border); background: var(--panel-2); }
+  .callout.info { border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+  .callout.warning { border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
+  .callout.danger { border-color: color-mix(in srgb, var(--bad) 50%, transparent); }
+  .callout.success { border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
+  .callout > :first-child { margin-top: 0; } .callout > :last-child { margin-bottom: 0; }
+  mark.teku { background: color-mix(in srgb, var(--brand) 30%, transparent); color: inherit; border-radius: 3px; padding: 0 2px; }
+  @media (max-width: 640px) { .spec-sum .row { grid-template-columns: 1fr; gap: 2px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img class="logo" id="logo" alt="Teku"
+         onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'logo-fallback',textContent:'T'}))">
+    <div>
+      <h1><span class="brand">Teku</span> on ethPandaOps devnets</h1>
+      <div class="sub" id="updated">Loading…</div>
+      <nav class="nav"><a href="./">Nodes</a><a href="specs.html" class="active">Specs</a></nav>
+    </div>
+    <div class="spacer"></div>
+    <div class="controls">
+      <input type="search" id="q" placeholder="Filter specs…">
+      <button id="theme" title="Switch light/dark mode" aria-label="Switch light/dark mode"></button>
+      <a class="gh" href="https://github.com/StefanBratanov/teku-devnets" target="_blank" rel="noopener" title="Source on GitHub" aria-label="Source on GitHub">
+        <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      </a>
+    </div>
+  </header>
+
+  <main id="specs"></main>
+
+  <footer>
+    Spec notes from <a href="https://notes.ethereum.org/@ethpandaops" target="_blank" rel="noopener">notes.ethereum.org/@ethpandaops</a>
+    for devnets that are live or upcoming, collected hourly by this repo's GitHub Action.
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script src="common.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// HackMD emoji shortcodes used in these notes
+const EMOJI = {
+  mega: '📣', checkered_flag: '🏁', warning: '⚠️', hourglass: '⏳', hourglass_flowing_sand: '⏳', exclamation: '❗',
+  heavy_exclamation_mark: '❗', white_check_mark: '✅', heavy_check_mark: '✔️', x: '❌', no_entry_sign: '🚫',
+  rocket: '🚀', construction: '🚧', red_circle: '🔴', large_green_circle: '🟢', green_circle: '🟢', yellow_circle: '🟡',
+  information_source: 'ℹ️', memo: '📝', link: '🔗', calendar: '📅', question: '❓', eyes: '👀', fire: '🔥', tada: '🎉',
+  pushpin: '📌', bulb: '💡', lock: '🔒', gear: '⚙️', hammer_and_wrench: '🛠️', test_tube: '🧪', clock3: '🕒',
+};
+const emoji = (s) => s.replace(/:([a-z0-9_+-]+):/g, (m, k) => EMOJI[k] || m);
+
+// HackMD ":::info ... :::" boxes -> callout divs; markdown inside them still renders
+const callouts = (md) => md.replace(/^:::(\w+)[^\n]*\n([\s\S]*?)^:::\s*$/gm, (m, kind, body) => `<div class="callout ${kind}">\n\n${body}\n</div>\n`);
+
+const render = (md) => DOMPurify.sanitize(marked.parse(emoji(callouts(md)), { gfm: true }), { ADD_ATTR: ['target'] });
+const renderInline = (md) => DOMPurify.sanitize(marked.parseInline(emoji(md)));
+const markClient = (html) => html.replace(new RegExp(`(?![^<]*>)\\b(${CLIENT})\\b`, 'gi'), '<mark class="teku">$1</mark>');
+
+// Text of the first callout box whose content matches re (e.g. the 📣 launch line), optionally of one kind
+function callout(md, re, kind) {
+  for (const m of md.matchAll(/^:::(\w+)[^\n]*\n([\s\S]*?)^:::\s*$/gm)) {
+    if ((!kind || m[1] === kind) && re.test(m[2])) return m[2].trim();
+  }
+  return null;
+}
+
+function summary(md) {
+  const launch = callout(md, /:mega:/) || md.split('\n').find(l => /:mega:/.test(l)) || null;
+  const scope = callout(md, /:checkered_flag:/);
+  // "Draft. ..." warning box (other warning boxes, e.g. blocking dependencies, stay in the full spec)
+  const draft = callout(md, /^\s*(:\w+:\s*)?\**draft\b/i, 'warning');
+  const done = (md.match(/^\s*[-*] \[x\]/gmi) || []).length;
+  const open = (md.match(/^\s*[-*] \[ \]/gm) || []).length;
+  // Lines that mention the client, outside code blocks; table rows and list items as plain text
+  const lines = [];
+  let inCode = false;
+  for (const raw of md.split('\n')) {
+    if (/^\s*```/.test(raw)) { inCode = !inCode; continue; }
+    if (inCode || !new RegExp(`\\b${CLIENT}\\b`, 'i').test(raw)) continue;
+    let l = raw.trim();
+    if (l.startsWith('|')) l = l.split('|').map(c => c.trim()).filter(Boolean).join(' · ');
+    l = l.replace(/^[-*]\s+(\[[ x]\]\s+)?/i, '').replace(/^#+\s*/, '');
+    if (l && !lines.includes(l)) lines.push(l);
+  }
+  return { launch, scope, draft, done, open, lines };
+}
+
+function ago(iso) {
+  const s = (Date.now() - new Date(iso)) / 1000;
+  if (s < 3600) return `${Math.max(1, Math.floor(s / 60))}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86400)}d ago`;
+}
+
+let specs = [];
+
+function renderAll() {
+  const q = $('q').value.trim().toLowerCase();
+  const shown = q ? specs.filter(s => `${s.devnet} ${s.title} ${s.markdown}`.toLowerCase().includes(q)) : specs;
+  $('specs').innerHTML = shown.map(s => {
+    const sum = summary(s.markdown);
+    const total = sum.done + sum.open;
+    const rows = [
+      sum.launch && ['Launch', renderInline(sum.launch.replace(/:mega:\s*/, ''))],
+      sum.scope && ['Scope', renderInline(sum.scope.replace(/:checkered_flag:\s*/, ''))],
+      sum.draft && ['Status', `<span style="color:var(--warn)">${renderInline(sum.draft.replace(/:warning:\s*/, ''))}</span>`],
+      total && ['Checklist', `<span class="bar"><i style="width:${(100 * sum.done / total).toFixed(0)}%"></i></span>${sum.done} / ${total} done`],
+      ['Teku', sum.lines.length
+        ? `<ul>${sum.lines.slice(0, 8).map(l => `<li>${markClient(renderInline(l))}</li>`).join('')}</ul>${sum.lines.length > 8 ? `<span class="muted">+${sum.lines.length - 8} more in the full spec</span>` : ''}`
+        : '<span class="muted">Not mentioned in this spec</span>'],
+    ].filter(Boolean);
+    return `<section class="spec" id="${esc(s.devnet)}">
+      <div class="spec-head">
+        <h2><a href="#${esc(s.devnet)}">${esc(s.devnet)}</a></h2>
+        <span class="chip ${s.status}">${s.status === 'live' ? 'live' : 'upcoming'}</span>
+        ${s.title && s.title !== `${s.devnet} spec` ? `<span class="chip" title="Note title">${esc(s.title)}</span>` : ''}
+        <span class="chip" title="Note last changed ${esc(new Date(s.lastChangedAt).toLocaleString())}">updated ${ago(s.lastChangedAt)}</span>
+        <div class="spacer"></div>
+        <div class="links"><a href="${esc(s.url)}" target="_blank" rel="noopener">Open note ↗</a>${s.status === 'live' ? `<a href="./#${esc(s.devnet)}">Nodes</a>` : ''}</div>
+      </div>
+      <div class="spec-sum">${rows.map(([k, v]) => `<div class="row"><div class="k">${k}</div><div>${v}</div></div>`).join('')}</div>
+      <details class="full" data-devnet="${esc(s.devnet)}"><summary>Full spec</summary><div class="md"></div></details>
+    </section>`;
+  }).join('') || '<div class="net"><div class="empty">No specs match.</div></div>';
+}
+
+// Render the full note only when opened
+document.addEventListener('toggle', (e) => {
+  const d = e.target;
+  if (!d.matches?.('details.full') || !d.open) return;
+  const box = d.querySelector('.md');
+  if (box.dataset.done) return;
+  const s = specs.find(x => x.devnet === d.dataset.devnet);
+  box.innerHTML = markClient(render(s.markdown));
+  box.querySelectorAll('a[href^="http"]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
+  box.dataset.done = '1';
+}, true);
+
+$('q').addEventListener('input', renderAll);
+
+(async () => {
+  try {
+    const r = await fetch('specs.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    specs = (await r.json()).specs || [];
+    const live = specs.filter(s => s.status === 'live').length;
+    $('updated').textContent = `${specs.length} specs · ${live} live, ${specs.length - live} upcoming`;
+    renderAll();
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  } catch (e) {
+    $('updated').textContent = `Failed to load specs: ${e.message}`;
+  }
+})();
+</script>
+</body>
+</html>

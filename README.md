@@ -19,6 +19,12 @@ Devnets are ordered by genesis time, newest first. Click a devnet's name (or ▾
 
 The page refreshes every 60 seconds. Use the search box to filter by devnet, node, EL or version, and tick "Devnets without Teku" to also list devnets with no Teku nodes.
 
+## Specs page
+
+`specs.html` summarises the ethPandaOps devnet spec notes ([notes.ethereum.org/@ethpandaops](https://notes.ethereum.org/@ethpandaops)) for devnets that are **live**, plus **upcoming** ones: notes for devnets that have never been in the networks feed, written after the oldest live devnet's spec. Older, finished, cancelled and placeholder notes are left out.
+
+Each spec shows its launch line, scope, draft status, pre-launch checklist progress and every line that mentions Teku, with the full note rendered on demand. The notes are collected hourly into `specs.json` by the same GitHub Action as the devnet discovery (`scripts/devnet-specs.mjs`), since notes.ethereum.org can't be read from the browser.
+
 ## Data sources
 
 Everything is fetched in the browser; there is no backend.
@@ -53,7 +59,7 @@ python3 -m http.server 8000
 
 ## Configuration
 
-Constants at the top of the script in `index.html`:
+Constants in `common.js` (shared by both pages) and at the top of the script in `index.html`:
 
 | Constant | Purpose |
 | --- | --- |
