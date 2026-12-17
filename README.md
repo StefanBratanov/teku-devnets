@@ -11,7 +11,7 @@ For each active devnet that has Teku nodes:
 - Finality status, current epoch and slot, and the consensus client mix
 - Links to the devnet's Dora, Forky, Forkmon, Assertoor, checkpoint sync and config pages
 - Last-epoch participation
-- Per Teku node: execution client pair, status, head slot, peers (inbound/outbound), validators (with offline/slashed counts), recent block proposals (proposed / missed / orphaned) and version
+- Per Teku node: execution client pair, status, head slot, peers (inbound/outbound), validators (with slashed count; Dora's online/offline split is on hover only, since not every validator attests every epoch on all devnets), recent block proposals (proposed / missed / orphaned) and version
 - Copy buttons for the node's beacon API, execution RPC and SSH host
 - A **Logs** link that opens the node's Teku logs in [ethPandaOps Grafana](https://grafana.observability.ethpandaops.io)
 

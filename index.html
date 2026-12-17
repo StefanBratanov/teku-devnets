@@ -333,7 +333,7 @@ function renderNet(net, q) {
   } else {
     body = `<div class="table-wrap"><table>
       <thead><tr><th>Node</th><th>EL</th><th>Status</th><th class="num">Head slot</th>
-      <th class="num">Peers (in/out)</th><th class="num">Validators</th><th title="Last ${PROPOSAL_EPOCHS} epochs">Proposals</th><th>Version</th><th>Endpoints</th><th>Logs</th></tr></thead><tbody>
+      <th class="num">Peers (in/out)</th><th class="num" title="Validators named after this node. Online/offline isn't shown: on some devnets (e.g. Orbit consensus) not every validator attests every epoch, so Dora's 'offline' count would be misleading.">Validators</th><th title="Last ${PROPOSAL_EPOCHS} epochs">Proposals</th><th>Version</th><th>Endpoints</th><th>Logs</th></tr></thead><tbody>
       ${nodes.map(n => {
         const cls = statusClass(n, netSlot);
         return `<tr>
@@ -342,7 +342,7 @@ function renderNet(net, q) {
           <td>${mark(net, 'clients', `<span class="dot ${cls}"></span>${esc(n.status)}`)}</td>
           <td class="num">${mark(net, 'clients', n.head ?? '<span class="muted">–</span>')}</td>
           <td class="num">${mark(net, 'clients', `${n.peers ?? '–'}${n.peersIn != null ? ` <span class="muted">(${n.peersIn}/${n.peersOut})</span>` : ''}`)}</td>
-          <td class="num">${mark(net, 'validators', n.vals ? `${n.vals.validators}${n.vals.offline ? ` <span style="color:var(--bad)">(${n.vals.offline} offline)</span>` : ''}${n.vals.slashed ? ` <span style="color:var(--bad)">${n.vals.slashed} slashed</span>` : ''}` : '<span class="muted">–</span>')}</td>
+          <td class="num"${n.vals ? ` title="Not every validator attests every epoch on all devnets (e.g. Orbit consensus), so Dora's online/offline split isn't shown. Dora currently sees ${n.vals.online} attesting recently, ${n.vals.offline} not."` : ''}>${mark(net, 'validators', n.vals ? `${n.vals.validators}${n.vals.slashed ? ` <span style="color:var(--bad)">${n.vals.slashed} slashed</span>` : ''}` : '<span class="muted">–</span>')}</td>
           <td>${mark(net, 'proposals', n.proposals && n.vals ? `${n.proposals.proposed} proposed${n.proposals.missed ? ` · <span style="color:var(--warn)">${n.proposals.missed} missed</span>` : ''}${n.proposals.orphaned ? ` · <span style="color:var(--bad)">${n.proposals.orphaned} orphaned</span>` : ''}` : '<span class="muted">–</span>')}</td>
           <td><span class="mono ver" title="${esc(n.version || n.image)}">${esc(shortVersion(n.version) || n.image) || '–'}</span></td>
           <td class="mono">
