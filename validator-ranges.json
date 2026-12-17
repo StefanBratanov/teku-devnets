@@ -161,9 +161,8 @@
       "44316-44415": "prysm-geth-9",
       "44416-44515": "prysm-geth-10",
       "44516-44615": "teku-geth-9",
-      "44616-44715": "teku-geth-10",
       "44716-44815": "lodestar-geth-9",
-      "44816-44915": "lodestar-geth-10",
+      "44816-44915": "ethlambda-geth-1",
       "44916-45015": "silver-geth-9",
       "45016-45115": "silver-geth-10"
     },
