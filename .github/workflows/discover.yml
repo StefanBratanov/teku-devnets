@@ -29,7 +29,7 @@ jobs:
       - name: Discover devnets
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: node scripts/discover-devnets.mjs extra-networks.json
+        run: node scripts/discover-devnets.mjs extra-networks.json validator-ranges.json
 
       - name: Collect devnet specs
         run: node scripts/devnet-specs.mjs specs.json extra-networks.json
@@ -39,7 +39,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          git add extra-networks.json specs.json
+          git add extra-networks.json specs.json validator-ranges.json
           if git diff --cached --quiet; then
             echo "No change"
             exit 0

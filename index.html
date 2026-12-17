@@ -57,6 +57,8 @@
 <script>
 const FEED = 'https://ethpandaops-platform-production-cartographoor.ams3.cdn.digitaloceanspaces.com/networks.json';
 const EXTRA_NETWORKS = 'extra-networks.json';
+const VALIDATOR_RANGES = 'validator-ranges.json';
+let validatorRanges = {};
 const SPECS = 'specs.json';   // spec notes collected hourly; used for the per-devnet Spec link
 let specDevnets = new Set();
 const REFRESH_MS = 60_000;
@@ -68,6 +70,7 @@ const GRAFANA = 'https://grafana.observability.ethpandaops.io';
 const LOGS_DS = 'clickhouse-raw';
 const LOG_SERVICES = ['beacon', 'validator'];
 const LOG_LEVELS = ['DEBUG', 'INFO', 'WARN', 'ERROR'];   // default level filter; edit in Grafana to narrow it
+const PQ_DEVNETS = /^orb-devnet-\d+$/;   // Orbit (PQ) devnets: these get the PQ column with Orbit telemetry in Grafana
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -133,6 +136,9 @@ async function loadNetwork(id, meta) {
     getJSON(`${dora}/api/v1/validators/activity?group=3&limit=1000&search=${encodeURIComponent(CLIENT)}`),
     getJSON(`${dora}/api/v1/network/splits`),
   ]);
+  // Validator index ranges per node, used by the PQ column's Orbit role query. Saved hourly by the
+  // discovery job (validator-ranges.json): some devnets' config servers can't be read from the browser.
+  const ranges = PQ_DEVNETS.test(id) ? (validatorRanges[id] || null) : null;
   const health = {};   // key -> { err, staleSince } for Dora calls that failed this refresh
   const clientsRes = settle(id, 'clients', clientsR, health);
   const ov = settle(id, 'overview', overviewR, health)?.data ?? null;
@@ -210,6 +216,7 @@ async function loadNetwork(id, meta) {
 
   return {
     id, meta, dora, nodes, ov, allCl, splits, health, loadedAt: Date.now(),
+    pq: PQ_DEVNETS.test(id), ranges,
     invError: inv.status === 'rejected' ? String(inv.reason?.message || inv.reason) : null,
     // Inventory and Dora both down, no Teku nodes known: devnet is likely shut down even if the feed says active
     unreachable: inv.status === 'rejected' && !!health.clients && !nodes.length,
@@ -253,6 +260,60 @@ function logsUrl(network, host) {
       }],
       range: { from: 'now-1h', to: 'now' },
       panelsState: { logs: { visualisationType: 'logs' } },
+    },
+  };
+  return `${GRAFANA}/explore?schemaVersion=1&orgId=1&panes=${encodeURIComponent(JSON.stringify(panes))}`;
+}
+
+// Grafana Explore link with Orbit (PQ) telemetry for one node, from the devnet's ClickHouse database:
+// block signature verification and gossip validation time (this node vs. other clients), and how many
+// of the node's validators are in each epoch's Orbit core / orbit attesting set.
+function pqUrl(network, node, ranges) {
+  const sq = (v) => `'${String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+  const db = '`' + network.replace(/`/g, '') + '`';
+  const who = `if(meta_client_name = ${sq(`ethpandaops/devnets/${network}-${node}`)}, ${sq(`${node} (this node)`)}, concat('other ', replaceRegexpOne(service_name, '-bn$', ''))) AS node_or_client`;
+  const time = (col) => `${col} >= $__fromTime AND ${col} <= $__toTime`;
+  const queries = [
+    `-- Orbit block verification: time to verify the PQ signatures in a block\n` +
+    `SELECT ${who}, count() AS blocks,\n` +
+    `  round(quantile(0.5)((finished_mono_ns - started_mono_ns) / 1e6), 1) AS verify_p50_ms,\n` +
+    `  round(quantile(0.95)((finished_mono_ns - started_mono_ns) / 1e6), 1) AS verify_p95_ms,\n` +
+    `  round(avg(input_signatures)) AS avg_signatures,\n` +
+    `  round(100 * sum(cache_hits) / nullIf(sum(cache_hits + fresh_verifications), 0), 1) AS cache_hit_pct\n` +
+    `FROM ${db}.otel_orbit_block_verification\n` +
+    `WHERE ${time('event_date_time')} AND finished_mono_ns > started_mono_ns\n` +
+    `GROUP BY node_or_client ORDER BY verify_p50_ms`,
+    `-- Gossip validation time per object kind\n` +
+    `SELECT ${who}, object_kind, count() AS objects,\n` +
+    `  round(quantile(0.5)((validation_finished_mono_ns - validation_started_mono_ns) / 1e6), 2) AS validate_p50_ms,\n` +
+    `  round(quantile(0.95)((validation_finished_mono_ns - validation_started_mono_ns) / 1e6), 2) AS validate_p95_ms\n` +
+    `FROM ${db}.otel_cl_object_processed\n` +
+    `WHERE ${time('event_date_time')} AND validation_finished_mono_ns > validation_started_mono_ns\n` +
+    `GROUP BY node_or_client, object_kind ORDER BY object_kind, validate_p50_ms`,
+  ];
+  const mine = Object.entries(ranges || {}).filter(([, n]) => n === node)
+    .map(([r]) => r.split('-').map(Number)).filter(([a, b]) => Number.isInteger(a) && Number.isInteger(b));
+  if (mine.length) {
+    queries.splice(1, 0,
+      `-- Orbit role: how many of ${node}'s validators are in each epoch's attesting set\n` +
+      `SELECT epoch, countIf(role = 'core') AS core, countIf(role = 'orbit') AS orbit\n` +
+      `FROM ${db}.canonical_beacon_state_attesting_set_member\n` +
+      `WHERE meta_network_name = ${sq(network)} AND ${time('epoch_start_date_time')}\n` +
+      `  AND (${mine.map(([a, b]) => `validator_index BETWEEN ${a} AND ${b}`).join(' OR ')})\n` +
+      `GROUP BY epoch ORDER BY epoch DESC`);
+  }
+  const panes = {
+    pq: {
+      datasource: LOGS_DS,
+      queries: queries.map((rawSql, i) => ({
+        refId: String.fromCharCode(65 + i),
+        datasource: { type: 'grafana-clickhouse-datasource', uid: LOGS_DS },
+        editorType: 'sql',
+        queryType: 'table',
+        format: 1,
+        rawSql,
+      })),
+      range: { from: 'now-1h', to: 'now' },
     },
   };
   return `${GRAFANA}/explore?schemaVersion=1&orgId=1&panes=${encodeURIComponent(JSON.stringify(panes))}`;
@@ -333,7 +394,7 @@ function renderNet(net, q) {
   } else {
     body = `<div class="table-wrap"><table>
       <thead><tr><th>Node</th><th>EL</th><th>Status</th><th class="num">Head slot</th>
-      <th class="num">Peers (in/out)</th><th class="num" title="Validators named after this node. Online/offline isn't shown: on some devnets (e.g. Orbit consensus) not every validator attests every epoch, so Dora's 'offline' count would be misleading.">Validators</th><th title="Last ${PROPOSAL_EPOCHS} epochs">Proposals</th><th>Version</th><th>Endpoints</th><th>Logs</th></tr></thead><tbody>
+      <th class="num">Peers (in/out)</th><th class="num" title="Validators named after this node. Online/offline isn't shown: on some devnets (e.g. Orbit consensus) not every validator attests every epoch, so Dora's 'offline' count would be misleading.">Validators</th><th title="Last ${PROPOSAL_EPOCHS} epochs">Proposals</th><th>Version</th><th>Endpoints</th><th>Logs</th>${net.pq ? '<th title="Orbit (PQ) telemetry for this node in Grafana: signature verification time, gossip validation time and Orbit core/orbit seats">PQ</th>' : ''}</tr></thead><tbody>
       ${nodes.map(n => {
         const cls = statusClass(n, netSlot);
         return `<tr>
@@ -351,6 +412,7 @@ function renderNet(net, q) {
             ssh<button class="copy" data-copy="${esc(n.ssh)}" title="Copy ${esc(n.ssh)}">⧉</button>
           </td>
           <td><a href="${esc(logsUrl(id, n.name))}" target="_blank" rel="noopener" title="Teku beacon + validator logs in Grafana (last 1h)">Logs ↗</a></td>
+          ${net.pq ? `<td><a href="${esc(pqUrl(id, n.name, net.ranges))}" target="_blank" rel="noopener" title="Orbit block verification, Orbit core/orbit seats and gossip validation time in Grafana (last 1h)">PQ ↗</a></td>` : ''}
         </tr>`;
       }).join('')}
       </tbody></table></div>`;
@@ -417,7 +479,8 @@ async function load() {
   $('updated').textContent = 'Refreshing…';
   try {
     // extra-networks.json: running devnets the feed doesn't list yet, found hourly by a GitHub Action
-    const [feedR, extraR, specsR] = await Promise.allSettled([getJSON(FEED), getJSON(EXTRA_NETWORKS), getJSON(SPECS)]);
+    const [feedR, extraR, specsR, rangesR] = await Promise.allSettled([getJSON(FEED), getJSON(EXTRA_NETWORKS), getJSON(SPECS), getJSON(VALIDATOR_RANGES)]);
+    if (rangesR.status === 'fulfilled') validatorRanges = rangesR.value.ranges || {};
     if (specsR.status === 'fulfilled') specDevnets = new Set((specsR.value.specs || []).map(x => x.devnet));
     if (feedR.status === 'rejected') throw feedR.reason;
     const feed = feedR.value;

@@ -19,6 +19,16 @@ Devnets are ordered by genesis time, newest first. Click a devnet's name (or ▾
 
 The page refreshes every 60 seconds. Use the search box to filter by devnet, node, EL or version, and tick "Devnets without Teku" to also list devnets with no Teku nodes.
 
+## PQ column (Orbit devnets)
+
+On Orbit devnets (`orb-devnet-*`, set by `PQ_DEVNETS` in `index.html`) each Teku node gets a **PQ ↗** link. It opens Grafana Explore on the devnet's ClickHouse database with three tables for the last hour:
+
+- **Orbit block verification**: time to verify the PQ signatures in a block (p50/p95), signatures per block and signature cache hit rate, for this node vs. the other clients
+- **Orbit role**: how many of this node's validators are in each epoch's core and orbit attesting sets
+- **Gossip validation time** per object kind, for this node vs. the other clients
+
+Like the Logs link, it uses your own Grafana login. The node's validator index ranges come from `validator-ranges.json`, which the hourly discovery job saves for every live devnet, since some devnets' config servers can't be read from the browser.
+
 ## Specs page
 
 `specs.html` summarises the ethPandaOps devnet spec notes ([notes.ethereum.org/@ethpandaops](https://notes.ethereum.org/@ethpandaops)) for devnets that are **live**, plus **upcoming** ones: notes for devnets that have never been in the networks feed, written after the oldest live devnet's spec. Older, finished, cancelled and placeholder notes are left out.

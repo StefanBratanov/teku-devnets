@@ -129,3 +129,19 @@ for (const [id, m] of Object.entries(networks)) {
   const t = m.genesisConfig?.genesisTime;
   console.log(`  ${id}${t ? ` (genesis ${new Date(t * 1000).toISOString()})` : ''} services: ${Object.keys(m.serviceUrls || {}).join(', ') || 'none'}`);
 }
+
+// Validator index ranges per node for every live devnet (feed + discovered). Saved for the page because some
+// devnets' config servers send no CORS headers, so the browser can't read them directly.
+const RANGES_OUT = process.argv[3] || 'validator-ranges.json';
+const liveIds = [...new Set([...activeInFeed, ...Object.keys(networks)])].sort();
+const ranges = {};
+await pool(liveIds, 5, async id => {
+  try {
+    const r = await get(`https://config.${id}.ethpandaops.io/api/v1/nodes/validator-ranges`, { timeoutMs: 10000 });
+    if (r?.ranges && Object.keys(r.ranges).length) ranges[id] = r.ranges;
+  } catch { /* devnet without ranges */ }
+});
+const sortedRanges = Object.fromEntries(Object.keys(ranges).sort().map(id => [id,
+  Object.fromEntries(Object.entries(ranges[id]).sort(([a], [b]) => Number(a.split('-')[0]) - Number(b.split('-')[0])))]));
+writeFileSync(RANGES_OUT, JSON.stringify({ ranges: sortedRanges }, null, 2) + '\n');
+console.log(`validator ranges for ${Object.keys(sortedRanges).length} devnets: ${Object.keys(sortedRanges).join(', ')}`);
