@@ -165,15 +165,6 @@
       "44816-44915": "ethlambda-geth-1",
       "44916-45015": "silver-geth-9",
       "45016-45115": "silver-geth-10"
-    },
-    "pilot-devnet-3": {
-      "0-249": "lighthouse-geth-1",
-      "250-499": "lighthouse-geth-2",
-      "500-699": "prysm-nethermind-1",
-      "700-849": "teku-besu-1",
-      "850-949": "lodestar-reth-1",
-      "950-974": "lighthouse-geth-3",
-      "975-999": "lighthouse-geth-4"
     }
   }
 }
